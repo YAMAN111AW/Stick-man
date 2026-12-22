@@ -1,6 +1,6 @@
 (function () {
   const VW = 1000, VH = 560, GROUND_Y = 472, RACE_LEN = 26000, GRAVITY = 1620;
-  let active = false, online = false, mySide = 0, ended = false, raceMap = 'snow', aiDiff = 'medium';
+  let isSnow = true, active = false, online = false, mySide = 0, ended = false, raceMap = 'snow', aiDiff = 'medium';
   let startTimer = 0, lastBeep = 4, lastSend = 0, camX = 0, stormX = -420, worldT = 0;
   let obstacles = [], boosts = [], springs = [], platforms = [], particles = [], ghosts = [], confetti = [], snow = [];
   let r0 = null, r1 = null, raceHud = null, raceBgm = null;
@@ -473,7 +473,7 @@
   }
 
   function draw() {
-    const isSnow = raceMap === 'snow';
+    isSnow = (raceMap === 'snow');
     const sky = ctx.createLinearGradient(0, 0, 0, VH);
     if (isSnow) { sky.addColorStop(0, '#0b1930'); sky.addColorStop(0.55, '#2563eb'); sky.addColorStop(1, '#dbeafe'); }
     else { sky.addColorStop(0, '#052e22'); sky.addColorStop(0.55, '#15803d'); sky.addColorStop(1, '#bef264'); }
@@ -682,14 +682,14 @@
   window.RACE = {
     isActive: () => active,
     startAI: (map, diff) => {
-      buildUI(); active = true; online = false; ended = false; mySide = 0; raceMap = map || 'snow'; aiDiff = diff || 'medium'; mode = 'race';
+      buildUI(); active = true; online = false; ended = false; mySide = 0; raceMap = map || 'snow'; isSnow = (raceMap === 'snow'); aiDiff = diff || 'medium'; mode = 'race';
       makeCourse(Date.now() & 0xffff); r0 = makeRacer(0); r1 = makeRacer(1);
       camX = 0; stormX = -420; worldT = 0; startTimer = 1.9; lastBeep = 4; particles = []; ghosts = []; confetti = [];
       document.getElementById('overlay').style.display = 'none'; document.getElementById('hud').style.display = 'none'; document.getElementById('controls').style.display = 'none';
       raceHud.style.display = 'block'; playRaceMusic();
     },
     startOnline: (side, map, seed) => {
-      buildUI(); active = true; online = true; ended = false; mySide = Number(side); raceMap = map || 'snow'; mode = 'race';
+      buildUI(); active = true; online = true; ended = false; mySide = Number(side); raceMap = map || 'snow'; isSnow = (raceMap === 'snow'); mode = 'race';
       makeCourse(seed || 2026); r0 = makeRacer(0); r1 = makeRacer(1); rNet.has = false;
       camX = 0; stormX = -420; worldT = 0; startTimer = 1.9; lastBeep = 4; particles = []; ghosts = []; confetti = [];
       document.getElementById('overlay').style.display = 'none'; document.getElementById('hud').style.display = 'none'; document.getElementById('controls').style.display = 'none';

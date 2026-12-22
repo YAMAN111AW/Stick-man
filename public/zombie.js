@@ -360,7 +360,7 @@
     if (coop && p1.hp > 0) checkPlayerHitsOnZombies(p1);
     updateZHud();
 
-    if (coop && now - syncTimer > 80) {
+    if (coop && now - syncTimer > 55) {
       syncTimer = now;
       socket.emit('zombieSync', {
         stage, kills, endless,
@@ -619,12 +619,13 @@
     update: (dt, now) => {
       if (!active || gameOver) return;
       if (isHost) updateHost(dt, now);
-      else { zombies.forEach(z => { z.anim += dt; if (z.hitFlash > 0) z.hitFlash -= dt; if (z.atkLock > 0) z.atkLock -= dt; }); checkPlayerHitsOnZombies(p1); }
+      else { const sm = 1 - Math.exp(-16 * dt); zombies.forEach(z => { z.anim += dt; if (z.tx !== undefined) { z.x += (z.tx - z.x) * sm; z.y += (z.ty - z.y) * sm; } if (z.hitFlash > 0) z.hitFlash -= dt; if (z.atkLock > 0) z.atkLock -= dt; }); checkPlayerHitsOnZombies(p1); }
     },
     onSync: (d) => {
       if (isHost || !active || !d || !Array.isArray(d.z)) return;
       stage = d.stage; kills = d.kills; endless = Boolean(d.endless);
-      zombies = d.z.map(r => ({ id: r.id, type: r.t, x: r.x, y: r.y, facing: r.f, hp: r.hp, maxHp: r.m, anim: r.a, phase: r.p, state: r.st, atkLock: r.al || 0, atkDur: 0.4, spitT: r.sp || 0, mv: r.mv, scale: Z_TYPES[r.t].scale, w: 34 * Z_TYPES[r.t].scale, h: 80 * Z_TYPES[r.t].scale, hitFlash: 0, recoil: 0 }));
+      const prevMap = new Map(zombies.map(o => [o.id, o]));
+      zombies = d.z.map(r => { const pr = prevMap.get(r.id); return { id: r.id, type: r.t, x: pr ? pr.x : r.x, y: pr ? pr.y : r.y, tx: r.x, ty: r.y, facing: r.f, hp: r.hp, maxHp: r.m, anim: r.a, phase: r.p, state: r.st, atkLock: r.al || 0, atkDur: 0.4, spitT: r.sp || 0, mv: r.mv, scale: Z_TYPES[r.t].scale, w: 34 * Z_TYPES[r.t].scale, h: 80 * Z_TYPES[r.t].scale, hitFlash: pr ? pr.hitFlash : 0, recoil: 0 }; });
       acids = d.ac.map(a => ({ x: a.x, y: a.y, col: a.c }));
       waves = d.wv.map(w => ({ x: w.x, c: w.c || '#ef4444' }));
       medkits = (d.mk || []).map(m => ({ x: m.x, y: m.y }));

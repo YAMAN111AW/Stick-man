@@ -1407,7 +1407,7 @@
     const urlRoom = new URLSearchParams(location.search).get('room');
     if (urlRoom) { showScreen('menuFriend'); document.getElementById('codeInput').value=urlRoom.toUpperCase(); document.getElementById('friendStatus').textContent=`جاهز لدخول الغرفة ${urlRoom.toUpperCase()}`; }
 
-    socket.on('opponentState', (s) => { const o=mySide===0?p1:p0; o.netX=s.x; o.netY=s.y; o.netVx=s.vx; o.netVy=s.vy; o.hasNet=true; o.facing=s.facing; o.state=s.state; o.stateTimer=s.st; o.stateDur=s.sd; o.wallKickTimer=s.wk||0; o.guard=s.gd!==undefined?s.gd:100; if(s.wp!==undefined){ if(s.wp&&(!o.weapon||o.weapon.type!==s.wp)) o.weapon={type:s.wp,uses:8}; else if(!s.wp) o.weapon=null; } });
+    socket.on('opponentState', (s) => { const o=mySide===0?p1:p0; o.netX=s.x; o.netY=s.y; o.netVx=s.vx; o.netVy=s.vy; o.netAge=0; o.hasNet=true; o.facing=s.facing; o.state=s.state; o.stateTimer=s.st; o.stateDur=s.sd; o.wallKickTimer=s.wk||0; o.guard=s.gd!==undefined?s.gd:100; if(s.wp!==undefined){ if(s.wp&&(!o.weapon||o.weapon.type!==s.wp)) o.weapon={type:s.wp,uses:8}; else if(!s.wp) o.weapon=null; } });
     socket.on('applyHit', (d) => { applyHitLocal(d.targetSide===0?p0:p1, d.damage, d.knockX, d.knockY, d.blocked, d.parried, d.guardBreak, d.hitX, d.hitY); p0.hp=d.hp[0]; p1.hp=d.hp[1]; updateHUD(); });
     socket.on('roundOver', ({ winnerSide, wins: w }) => { wins=w; updateHUD(); triggerRoundOver(winnerSide); });
     socket.on('nextRound', ({ round, wins: w }) => { roundNum=round; wins=w; resetPositions(); });
@@ -1434,8 +1434,14 @@
           if(me.hp>0) updateFighterPhysics(me,input,prevInput,dt);
           if(mode==='zombieCoop'){
             opp.animTime+=dt;
-            if(opp.hasNet){const tx=opp.netX+opp.netVx*0.04,ty=opp.netY+opp.netVy*0.03;if(Math.hypot(tx-opp.x,ty-opp.y)>180){opp.x=opp.netX;opp.y=opp.netY;}else{const sm=Math.min(1,dt*15);opp.x+=(tx-opp.x)*sm;opp.y+=(ty-opp.y)*sm;}opp.vx=opp.netVx;opp.vy=opp.netVy;}
-            if(now-lastSend>50){lastSend=now;socket.volatile.emit('playerState',{x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),facing:me.facing,state:me.state,st:+me.stateTimer.toFixed(2),sd:+me.stateDur.toFixed(2),wk:+me.wallKickTimer.toFixed(2),gd:Math.round(me.guard),wp:me.weapon?me.weapon.type:''});}
+            if(opp.hasNet){
+              opp.netAge=(opp.netAge||0)+dt;
+              if(opp.netAge<0.16){opp.netX+=opp.netVx*dt;opp.netY+=opp.netVy*dt;}
+              if(Math.hypot(opp.netX-opp.x,opp.netY-opp.y)>210){opp.x=opp.netX;opp.y=opp.netY;}
+              else{const sm=1-Math.exp(-18*dt);opp.x+=(opp.netX-opp.x)*sm;opp.y+=(opp.netY-opp.y)*sm;}
+              opp.vx=opp.netVx;opp.vy=opp.netVy;
+            }
+            if(now - lastSend > 33){lastSend=now;socket.volatile.emit('playerState',{x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),facing:me.facing,state:me.state,st:+me.stateTimer.toFixed(2),sd:+me.stateDur.toFixed(2),wk:+me.wallKickTimer.toFixed(2),gd:Math.round(me.guard),wp:me.weapon?me.weapon.type:''});}
           }
           window.ZOMBIE.update(dt, now);
         } else if (!gameOver && (mode==='bot'||mode==='online') && roundState==='playing') {
@@ -1444,14 +1450,16 @@
           if (mode==='bot') { updateBotAI(dt); updateFighterPhysics(opp, botInput, botPrev, dt); checkCombatHit(me,opp,false); checkCombatHit(opp,me,false); }
           else {
             opp.animTime+=dt;
-            if (opp.hasNet) {
-              const tx=opp.netX+opp.netVx*0.04, ty=opp.netY+opp.netVy*0.03;
-              if (Math.hypot(tx-opp.x,ty-opp.y)>180){opp.x=opp.netX;opp.y=opp.netY;} else {const sm=Math.min(1,dt*15);opp.x+=(tx-opp.x)*sm;opp.y+=(ty-opp.y)*sm;}
-              opp.vx=opp.netVx; opp.vy=opp.netVy;
+            if(opp.hasNet){
+              opp.netAge=(opp.netAge||0)+dt;
+              if(opp.netAge<0.16){opp.netX+=opp.netVx*dt;opp.netY+=opp.netVy*dt;}
+              if(Math.hypot(opp.netX-opp.x,opp.netY-opp.y)>210){opp.x=opp.netX;opp.y=opp.netY;}
+              else{const sm=1-Math.exp(-18*dt);opp.x+=(opp.netX-opp.x)*sm;opp.y+=(opp.netY-opp.y)*sm;}
+              opp.vx=opp.netVx;opp.vy=opp.netVy;
             }
             if (isAttacking(opp)&&opp.stateTimer>0) opp.stateTimer-=dt;
             checkCombatHit(me, opp, true);
-            if (now-lastSend>50) { lastSend=now; socket.volatile.emit('playerState', {x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),facing:me.facing,state:me.state,st:+me.stateTimer.toFixed(2),sd:+me.stateDur.toFixed(2),wk:+me.wallKickTimer.toFixed(2),gd:Math.round(me.guard),wp:me.weapon?me.weapon.type:''}); }
+            if (now - lastSend > 33) { lastSend=now; socket.volatile.emit('playerState', {x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),facing:me.facing,state:me.state,st:+me.stateTimer.toFixed(2),sd:+me.stateDur.toFixed(2),wk:+me.wallKickTimer.toFixed(2),gd:Math.round(me.guard),wp:me.weapon?me.weapon.type:''}); }
           }
         }
         updateWeaponDrop(dt); updateFighterVisuals(p0, dt); updateFighterVisuals(p1, dt); updateCamera(rawDt);

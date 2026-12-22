@@ -382,6 +382,7 @@ if (BOT_TOKEN) {
     return ctx.reply(msg, { parse_mode: 'Markdown', ...Markup.inlineKeyboard([[Markup.button.webApp('🔥 ادخل الساحة الآن', appUrl)]]) });
   };
 
+  bot.catch((err) => console.error("Bot handler err:", err.message));
   bot.start(sendLaunch);
   bot.command('pvp', sendLaunch);
   let botRunning = false;

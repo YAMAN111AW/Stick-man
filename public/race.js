@@ -8,7 +8,11 @@
   const rPrev = { jump: false, dash: false, slide: false };
   const rNet = { x: 140, y: GROUND_Y, vx: 0, vy: 0, state: 'run', facing: 1, has: false };
 
-    const SNOW_IMG = {};
+    const FOREST_IMG = {};
+  ['bg','grassMid','grassCenter','grassHalf_left','grassHalf_mid','grassHalf_right','boxCrate_single','bush','bridgeA','grass_sprout'].forEach(k => {
+    const im = new Image(); im.src = '/assets/forest/' + k + '.png'; FOREST_IMG[k] = im;
+  });
+  const SNOW_IMG = {};
   ['snowMid','snowCenter','snowHalf_left','snowHalf_mid','snowHalf_right','saw','spikes','snow_pile','bg'].forEach(k => {
     const im = new Image(); im.src = '/assets/snow/' + k + '.png'; SNOW_IMG[k] = im;
   });
@@ -276,6 +280,11 @@
           if (prevY <= top + 12 && r.vy >= 0) { r.y = top; r.vy = 0; r.onGround = true; r.jumpsLeft = 2; }
           else hurtRacer(r, -210, -220, '#fb923c');
         }
+      } else if (o.kind === 'high' && !isSnow && okImg(FOREST_IMG.bridgeA)) {
+        const sw = Math.sin(worldT * 2.4 + o.ph) * 3;
+        ctx.fillStyle = '#451a03'; ctx.fillRect(o.x + 8, o.yBot - o.h, 12, o.h - 24); ctx.fillRect(o.x + o.w - 20, o.yBot - o.h, 12, o.h - 24);
+        drawTiled(FOREST_IMG.bridgeA, o.x, o.yBot - 32 + sw, o.w, 36, 48);
+        ctx.fillStyle = '#fde047'; ctx.font = '900 15px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⬇', o.x + o.w / 2, o.yBot + 28 + Math.sin(worldT * 7) * 3); ctx.textAlign = 'start';
       } else if (o.kind === 'high') {
         if (r.x + 12 > o.x && r.x - 12 < o.x + o.w && (r.y - r.h) < o.yBot && r.y > o.yBot - o.h) hurtRacer(r, -190, -80, '#e2e8f0');
       } else if (o.kind === 'wall') {
@@ -413,12 +422,13 @@
     } else {
       opp.anim += dt;
       if (rNet.has) {
-        const sm = Math.min(1, dt * 15);
-        opp.x += (rNet.x + rNet.vx * 0.04 - opp.x) * sm;
-        opp.y += (rNet.y - opp.y) * sm;
-        opp.state = rNet.state; opp.facing = rNet.facing; opp.vx = rNet.vx;
+        rNet.age = (rNet.age || 0) + dt;
+        if (rNet.age < 0.16) { rNet.x += rNet.vx * dt; rNet.y += rNet.vy * dt; }
+        if (Math.hypot(rNet.x - opp.x, rNet.y - opp.y) > 220) { opp.x = rNet.x; opp.y = rNet.y; }
+        else { const sm = 1 - Math.exp(-18 * dt); opp.x += (rNet.x - opp.x) * sm; opp.y += (rNet.y - opp.y) * sm; }
+        opp.state = rNet.state; opp.facing = rNet.facing; opp.vx = rNet.vx; opp.vy = rNet.vy;
       }
-      if (now - lastSend > 65) { lastSend = now; socket.emit('raceState', { x: Math.round(me.x), y: Math.round(me.y), vx: Math.round(me.vx), vy: Math.round(me.vy), state: me.state, facing: me.facing }); }
+      if (now - lastSend > 33) { lastSend = now; socket.volatile.emit('raceState', { x: Math.round(me.x), y: Math.round(me.y), vx: Math.round(me.vx), vy: Math.round(me.vy), state: me.state, facing: me.facing }); }
     }
 
     updateRacerVisuals(r0, dt); updateRacerVisuals(r1, dt);
@@ -473,6 +483,10 @@
       const bw = Math.max(VW, Math.round((SNOW_IMG.bg.naturalWidth / SNOW_IMG.bg.naturalHeight) * VH));
       const ox = -((camX * 0.16) % bw);
       for (let bx = ox - bw; bx < VW + bw; bx += bw) ctx.drawImage(SNOW_IMG.bg, bx, 0, bw, VH);
+    } else if (!isSnow && okImg(FOREST_IMG.bg)) {
+      const bw = Math.max(VW, Math.round((FOREST_IMG.bg.naturalWidth / FOREST_IMG.bg.naturalHeight) * VH));
+      const ox = -((camX * 0.16) % bw);
+      for (let bx = ox - bw; bx < VW + bw; bx += bw) ctx.drawImage(FOREST_IMG.bg, bx, 0, bw, VH);
     } else {
       ctx.save(); ctx.translate(-(camX * 0.24) % 440, 0);
       for (let x = -220; x < VW + 660; x += 220) {
@@ -502,6 +516,19 @@
         const ps = 420, spStart = Math.floor((camX - 60) / ps) * ps;
         for (let px = spStart; px < camX + VW + 120; px += ps) ctx.drawImage(SNOW_IMG.snow_pile, px + 160, GROUND_Y - 36, 56, 40);
       }
+    } else if (!isSnow && okImg(FOREST_IMG.grassMid)) {
+      const ts = 64, startX = Math.floor((camX - 40) / ts) * ts;
+      for (let gx = startX; gx < camX + VW + 80; gx += ts) {
+        ctx.drawImage(FOREST_IMG.grassMid, gx, GROUND_Y, ts, ts);
+        if (okImg(FOREST_IMG.grassCenter)) ctx.drawImage(FOREST_IMG.grassCenter, gx, GROUND_Y + ts, ts, VH - GROUND_Y);
+      }
+      if (okImg(FOREST_IMG.bush)) {
+        const ps = 380, spStart = Math.floor((camX - 60) / ps) * ps;
+        for (let px = spStart; px < camX + VW + 120; px += ps) {
+          ctx.drawImage(FOREST_IMG.bush, px + 140, GROUND_Y - 44, 62, 48);
+          if (okImg(FOREST_IMG.grass_sprout)) ctx.drawImage(FOREST_IMG.grass_sprout, px + 260, GROUND_Y - 30, 36, 32);
+        }
+      }
     } else {
       ctx.fillStyle = isSnow ? '#e2e8f0' : '#3f6212'; ctx.fillRect(camX - 40, GROUND_Y, VW + 80, VH - GROUND_Y);
       ctx.fillStyle = isSnow ? '#38bdf8' : '#84cc16'; ctx.fillRect(camX - 40, GROUND_Y, VW + 80, 7);
@@ -515,6 +542,11 @@
         ctx.drawImage(SNOW_IMG.snowHalf_left, pl.x, pl.y, cap, ph);
         drawTiled(SNOW_IMG.snowHalf_mid, pl.x + cap, pl.y, Math.max(0, pl.w - cap * 2), ph, 42);
         ctx.drawImage(SNOW_IMG.snowHalf_right, pl.x + pl.w - cap, pl.y, cap, ph);
+      } else if (!isSnow && okImg(FOREST_IMG.grassHalf_mid) && okImg(FOREST_IMG.grassHalf_left) && okImg(FOREST_IMG.grassHalf_right)) {
+        const ph = 42, cap = 36;
+        ctx.drawImage(FOREST_IMG.grassHalf_left, pl.x, pl.y, cap, ph);
+        drawTiled(FOREST_IMG.grassHalf_mid, pl.x + cap, pl.y, Math.max(0, pl.w - cap * 2), ph, 42);
+        ctx.drawImage(FOREST_IMG.grassHalf_right, pl.x + pl.w - cap, pl.y, cap, ph);
       } else {
         ctx.fillStyle = isSnow ? '#334155' : '#451a03'; ctx.fillRect(pl.x, pl.y, pl.w, 16);
         ctx.fillStyle = isSnow ? '#7dd3fc' : '#22c55e'; ctx.fillRect(pl.x, pl.y, pl.w, 4);
@@ -544,7 +576,7 @@
     for (const o of obstacles) {
       if (o.x + 260 < camX || o.x - 200 > camX + VW) continue;
       if (o.kind === 'low') {
-        if (isSnow && okImg(SNOW_IMG.spikes)) {
+        if (okImg(SNOW_IMG.spikes)) {
           ctx.drawImage(SNOW_IMG.spikes, o.x - 4, GROUND_Y - o.h - 4, o.w + 8, o.h + 4);
         } else {
           ctx.fillStyle = isSnow ? '#7dd3fc' : '#78350f';
@@ -565,6 +597,9 @@
             const dh = Math.min(54, GROUND_Y - wy);
             ctx.drawImage(SNOW_IMG.snowCenter, 0, 0, SNOW_IMG.snowCenter.naturalWidth, SNOW_IMG.snowCenter.naturalHeight * (dh / 54), o.x, wy, o.w, dh);
           }
+        } else if (!isSnow && okImg(FOREST_IMG.boxCrate_single)) {
+          const sz = Math.min(o.w, 58);
+          for (let wy = GROUND_Y - sz; wy >= GROUND_Y - o.h; wy -= sz) ctx.drawImage(FOREST_IMG.boxCrate_single, o.x, wy, o.w, sz);
         } else {
           ctx.fillStyle = isSnow ? '#475569' : '#365314'; ctx.fillRect(o.x, GROUND_Y - o.h, o.w, o.h);
           ctx.fillStyle = isSnow ? '#38bdf8' : '#84cc16'; ctx.fillRect(o.x, GROUND_Y - o.h, 5, o.h); ctx.fillRect(o.x, GROUND_Y - o.h, o.w, 8);
@@ -573,7 +608,7 @@
         const sx = o.x + (Math.sin(worldT * o.spd + o.ph) * 0.5 + 0.5) * o.travel, sy = GROUND_Y - o.r;
         ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(o.x, GROUND_Y - 2); ctx.lineTo(o.x + o.travel, GROUND_Y - 2); ctx.stroke();
         ctx.save(); ctx.translate(sx, sy); ctx.rotate(worldT * 10);
-        if (isSnow && okImg(SNOW_IMG.saw)) {
+        if (okImg(SNOW_IMG.saw)) {
           ctx.drawImage(SNOW_IMG.saw, -o.r - 6, -o.r - 6, (o.r + 6) * 2, (o.r + 6) * 2);
         } else {
           ctx.fillStyle = '#cbd5e1'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10;
@@ -660,7 +695,7 @@
       document.getElementById('overlay').style.display = 'none'; document.getElementById('hud').style.display = 'none'; document.getElementById('controls').style.display = 'none';
       raceHud.style.display = 'block'; playRaceMusic();
     },
-    onNetState: (s) => { Object.assign(rNet, s, { has: true }); },
+    onNetState: (s) => { Object.assign(rNet, s, { has: true, age: 0 }); },
     onNetOver: (winnerSide) => finishRace(winnerSide),
     stop, tick, draw
   };

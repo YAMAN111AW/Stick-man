@@ -610,15 +610,19 @@
         if (isSnow && okImg(SNOW_IMG.spikes)) {
           ctx.drawImage(SNOW_IMG.spikes, o.x - 4, GROUND_Y - o.h - 4, o.w + 8, o.h + 4);
         } else if (!isSnow) {
+          // جذع خشبي شائك متناسق مع الغابة
           ctx.fillStyle = '#451a03'; ctx.beginPath(); ctx.roundRect(o.x, GROUND_Y - o.h + 10, o.w, o.h - 10, 8); ctx.fill();
           ctx.fillStyle = '#166534'; ctx.fillRect(o.x + 4, GROUND_Y - o.h + 10, o.w - 8, 7);
           ctx.fillStyle = '#dc2626';
-          for (let sx = o.x + 6; sx < o.x + o.w - 6; sx += 14) { ctx.beginPath(); ctx.moveTo(sx - 5, GROUND_Y - o.h + 12); ctx.lineTo(sx, GROUND_Y - o.h - 4); ctx.lineTo(sx + 5, GROUND_Y - o.h + 12); ctx.closePath(); ctx.fill(); }
+          for (let sx = o.x + 6; sx < o.x + o.w - 6; sx += 14) {
+            ctx.beginPath(); ctx.moveTo(sx - 5, GROUND_Y - o.h + 12); ctx.lineTo(sx, GROUND_Y - o.h - 4); ctx.lineTo(sx + 5, GROUND_Y - o.h + 12); ctx.closePath(); ctx.fill();
+          }
         } else {
           ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.moveTo(o.x, GROUND_Y); ctx.lineTo(o.x + o.w*0.5, GROUND_Y - o.h); ctx.lineTo(o.x + o.w, GROUND_Y); ctx.closePath(); ctx.fill();
         }
       } else if (o.kind === 'high') {
         const sw = Math.sin(worldT * 2.4 + o.ph) * 2.5;
+        // أعمدة تثبيت تصل إلى أعلى الشاشة دائماً
         ctx.fillStyle = isSnow ? '#334155' : '#451a03';
         ctx.fillRect(o.x + 10, 0, 12, o.yBot - 24 + sw);
         ctx.fillRect(o.x + o.w - 22, 0, 12, o.yBot - 24 + sw);
@@ -640,9 +644,13 @@
       } else if (o.kind === 'wall') {
         if (isSnow && okImg(SNOW_IMG.snowMid) && okImg(SNOW_IMG.snowCenter)) {
           ctx.drawImage(SNOW_IMG.snowMid, o.x, GROUND_Y - o.h, o.w, 54);
-          for (let wy = GROUND_Y - o.h + 54; wy < GROUND_Y; wy += 54) { const dh = Math.min(54, GROUND_Y - wy); ctx.drawImage(SNOW_IMG.snowCenter, 0, 0, SNOW_IMG.snowCenter.naturalWidth, SNOW_IMG.snowCenter.naturalHeight * (dh / 54), o.x, wy, o.w, dh); }
+          for (let wy = GROUND_Y - o.h + 54; wy < GROUND_Y; wy += 54) {
+            const dh = Math.min(54, GROUND_Y - wy);
+            ctx.drawImage(SNOW_IMG.snowCenter, 0, 0, SNOW_IMG.snowCenter.naturalWidth, SNOW_IMG.snowCenter.naturalHeight * (dh / 54), o.x, wy, o.w, dh);
+          }
         } else if (!isSnow && okImg(FOREST_IMG.boxCrate_single)) {
-          const sz = Math.min(o.w, 58); for (let wy = GROUND_Y - sz; wy >= GROUND_Y - o.h; wy -= sz) ctx.drawImage(FOREST_IMG.boxCrate_single, o.x, wy, o.w, sz);
+          const sz = Math.min(o.w, 58);
+          for (let wy = GROUND_Y - sz; wy >= GROUND_Y - o.h; wy -= sz) ctx.drawImage(FOREST_IMG.boxCrate_single, o.x, wy, o.w, sz);
         } else {
           ctx.fillStyle = isSnow ? '#475569' : '#365314'; ctx.fillRect(o.x, GROUND_Y - o.h, o.w, o.h);
         }
@@ -654,9 +662,9 @@
           ctx.save(); ctx.translate(sx, GROUND_Y); ctx.scale(dirV >= 0 ? -1 : 1, 1);
           ctx.drawImage(frame, -o.r - 8, -(o.r * 2 + 4), (o.r + 8) * 2, o.r * 2 + 6); ctx.restore();
         } else if (!isSnow && okImg(FOREST_IMG.slimeGreen)) {
-          const sq = Math.sin(worldT * 9 + o.ph) * 0.14;
-          ctx.save(); ctx.translate(sx, GROUND_Y); ctx.scale((dirV >= 0 ? -1 : 1) * (1 - sq), 1 + sq);
-          ctx.drawImage(FOREST_IMG.slimeGreen, -o.r - 8, -(o.r * 2 + 4), (o.r + 8) * 2, o.r * 2 + 6); ctx.restore();
+          const frame = Math.sin(worldT * 9 + o.ph) > 0 && okImg(FOREST_IMG.slimeGreen_move) ? FOREST_IMG.slimeGreen_move : FOREST_IMG.slimeGreen;
+          ctx.save(); ctx.translate(sx, GROUND_Y); ctx.scale(dirV >= 0 ? -1 : 1, 1);
+          ctx.drawImage(frame, -o.r - 8, -(o.r * 2 + 4), (o.r + 8) * 2, o.r * 2 + 6); ctx.restore();
         } else {
           ctx.save(); ctx.translate(sx, sy); ctx.rotate(worldT * 10);
           ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(0, 0, o.r, 0, Math.PI * 2); ctx.fill();
@@ -666,12 +674,14 @@
         const cy = Math.max(0, Math.sin(worldT * o.spd + o.ph)), drop = Math.pow(cy, 3);
         const botY = (GROUND_Y - 190) + drop * 190;
         if (isSnow) {
+          // عمود جليدي مثبت من السقف حتى الكتلة
           ctx.fillStyle = 'rgba(186,230,253,0.5)'; ctx.fillRect(o.x + 16, 0, o.w - 32, Math.max(0, botY - o.w - 4));
           if (okImg(SNOW_IMG.snowCenter_rounded)) ctx.drawImage(SNOW_IMG.snowCenter_rounded, o.x - 4, botY - o.w - 8, o.w + 8, o.w + 8);
           else { ctx.fillStyle = '#bae6fd'; ctx.fillRect(o.x, botY - 160, o.w, 160); }
           ctx.fillStyle = '#e0f2fe';
           for (let ix = o.x + 6; ix < o.x + o.w - 6; ix += 18) { ctx.beginPath(); ctx.moveTo(ix - 5, botY); ctx.lineTo(ix, botY + 11); ctx.lineTo(ix + 5, botY); ctx.closePath(); ctx.fill(); }
         } else {
+          // جذع شجرة ثقيل يهبط من السقف
           ctx.fillStyle = '#291509'; ctx.fillRect(o.x + 18, 0, o.w - 36, Math.max(0, botY - 56));
           ctx.fillStyle = '#5c2d16'; ctx.beginPath(); ctx.roundRect(o.x, botY - 72, o.w, 72, 10); ctx.fill();
           ctx.fillStyle = '#166534'; ctx.fillRect(o.x + 2, botY - 14, o.w - 4, 14);
@@ -681,20 +691,35 @@
         const mod = (worldT + o.ph) % o.period, warn = mod > o.period * 0.36 && mod <= o.period * 0.56, on = mod > o.period * 0.56;
         if (isSnow) {
           ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.ellipse(o.x + o.w/2, GROUND_Y - 4, o.w*0.8, 8, 0, 0, Math.PI*2); ctx.fill();
-          if (warn) { ctx.strokeStyle = 'rgba(186,230,253,0.75)'; ctx.lineWidth = 3; ctx.setLineDash([7, 7]); ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke(); ctx.setLineDash([]); }
-          else if (on) { ctx.save(); ctx.strokeStyle = '#7dd3fc'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 18; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); }
+          if (warn) {
+            ctx.strokeStyle = 'rgba(186,230,253,' + (0.4 + 0.5*Math.abs(Math.sin(worldT*22))) + ')';
+            ctx.lineWidth = 3; ctx.setLineDash([7, 7]); ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke(); ctx.setLineDash([]);
+          } else if (on) {
+            ctx.save(); ctx.strokeStyle = '#7dd3fc'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 18; ctx.lineWidth = 14;
+            ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke();
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+          }
         } else {
+          // نبع أشواك وأبواغ خضراء من تلّة عشبية
           ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.ellipse(o.x + o.w/2, GROUND_Y - 4, o.w*0.9, 9, 0, 0, Math.PI*2); ctx.fill();
-          if (warn) { ctx.strokeStyle = 'rgba(163,230,53,0.75)'; ctx.lineWidth = 3; ctx.setLineDash([7, 7]); ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke(); ctx.setLineDash([]); }
-          else if (on) { ctx.save(); ctx.strokeStyle = '#22c55e'; ctx.shadowColor = '#a3e635'; ctx.shadowBlur = 18; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke(); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
+          if (warn) {
+            ctx.strokeStyle = 'rgba(163,230,53,' + (0.4 + 0.5*Math.abs(Math.sin(worldT*22))) + ')';
+            ctx.lineWidth = 3; ctx.setLineDash([7, 7]); ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke(); ctx.setLineDash([]);
+          } else if (on) {
+            ctx.save(); ctx.strokeStyle = '#22c55e'; ctx.shadowColor = '#a3e635'; ctx.shadowBlur = 18; ctx.lineWidth = 12;
+            ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke();
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+          }
         }
       } else if (o.kind === 'pend') {
+        // تثبيت البندول بعمود ومربع علوي متصل بالسقف — لا يطير في الهواء!
         const ang = Math.sin(worldT * o.spd + o.ph) * 0.85, bx = o.x + Math.sin(ang) * o.len, by = o.pivY + Math.cos(ang) * o.len;
         ctx.fillStyle = isSnow ? '#475569' : '#451a03';
         ctx.fillRect(o.x - 5, 0, 10, o.pivY);
         if (isSnow && okImg(SNOW_IMG.snowCenter)) ctx.drawImage(SNOW_IMG.snowCenter, o.x - 16, o.pivY - 16, 32, 32);
         else if (!isSnow && okImg(FOREST_IMG.boxCrate_single)) ctx.drawImage(FOREST_IMG.boxCrate_single, o.x - 16, o.pivY - 16, 32, 32);
         else { ctx.fillStyle = '#334155'; ctx.fillRect(o.x - 14, o.pivY - 14, 28, 28); }
+        // سلسلة متصلة بالكرة
         ctx.strokeStyle = isSnow ? '#bae6fd' : '#78350f'; ctx.lineWidth = 4; ctx.setLineDash([7, 4]);
         ctx.beginPath(); ctx.moveTo(o.x, o.pivY); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
         if (isSnow && okImg(SNOW_IMG.snowCenter_rounded)) {

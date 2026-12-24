@@ -41,7 +41,7 @@ function saveZombieScore(tgId, name, wave, kills) {
 let botUsername = '';
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
+const io = new Server(server, { cors: { origin: '*' }, perMessageDeflate: false, pingInterval: 10000, pingTimeout: 8000 });
 app.use((req, res, next) => {
   const t0 = Date.now();
   res.on("finish", () => {
@@ -143,6 +143,8 @@ function createRoom(s1, s2, codeTag) {
 }
 
 io.on('connection', (socket) => {
+  try { socket.conn.transport && socket.conn.transport.socket && socket.conn.transport.socket.setNoDelay && socket.conn.transport.socket.setNoDelay(true); } catch(e){}
+  socket.on('pingCheck', (ts, cb) => { if (typeof cb === 'function') cb(ts); });
   const setMeta = (o) => {
     if (!o) return;
     socket.data.arena = VALID_ARENAS.includes(o.arena) ? o.arena : 'city';

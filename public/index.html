@@ -453,7 +453,7 @@
     let roundTimer = 0, lastBeep = 0, slowMoTimer = 0, koTarget = null;
     let hitstop = 0, shakeTime = 0, shakeMag = 0;
     let particles = [], shockwaves = [], floatingTexts = [], afterimages = [];
-    let lastSend = 0, comboCounter = 0, comboTimer = 0, editMode = false, sprintToggle = false;
+    let lastSend = 0, myNetSeq = 0, netPing = 0, comboCounter = 0, comboTimer = 0, editMode = false, sprintToggle = false;
     const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
     const MY_NAME = (tgUser.first_name || 'مقاتل').slice(0, 16);
     const MY_TG_ID = tgUser.id ? String(tgUser.id) : '';
@@ -1307,6 +1307,18 @@
       };
       if (socket.connected) setNet(true);
       socket.on('connect', () => setNet(true));
+      setInterval(() => {
+        if (socket.connected) {
+          const t0 = Date.now();
+          socket.emit('pingCheck', t0, () => {
+            netPing = Date.now() - t0;
+            const np = document.getElementById('netPill');
+            if (np && socket.connected) np.textContent = '🟢 متصل (' + netPing + 'ms)';
+            const mb = document.getElementById('modeBadge');
+            if (mb && (mode === 'online' || mode === 'zombieCoop')) mb.textContent = 'R' + roundNum + ' • ' + netPing + 'ms';
+          });
+        }
+      }, 3000);
       socket.on('disconnect', () => setNet(false));
       socket.on('connect_error', () => setNet(false));
     }
@@ -1407,7 +1419,7 @@
     const urlRoom = new URLSearchParams(location.search).get('room');
     if (urlRoom) { showScreen('menuFriend'); document.getElementById('codeInput').value=urlRoom.toUpperCase(); document.getElementById('friendStatus').textContent=`جاهز لدخول الغرفة ${urlRoom.toUpperCase()}`; }
 
-    socket.on('opponentState', (s) => { const o=mySide===0?p1:p0; o.netX=s.x; o.netY=s.y; o.netVx=s.vx; o.netVy=s.vy; o.netAge=0; o.hasNet=true; o.facing=s.facing; o.state=s.state; o.stateTimer=s.st; o.stateDur=s.sd; o.wallKickTimer=s.wk||0; o.guard=s.gd!==undefined?s.gd:100; if(s.wp!==undefined){ if(s.wp&&(!o.weapon||o.weapon.type!==s.wp)) o.weapon={type:s.wp,uses:8}; else if(!s.wp) o.weapon=null; } });
+    socket.on('opponentState', (s) => { const o=mySide===0?p1:p0; if(s.seq && o.lastSeq && s.seq<=o.lastSeq) return; o.lastSeq=s.seq||0; o.netX=s.x; o.netY=s.y; o.netVx=s.vx; o.netVy=s.vy; o.netAge=0; o.hasNet=true; o.facing=s.facing; o.state=s.state; o.stateTimer=s.st; o.stateDur=s.sd; o.wallKickTimer=s.wk||0; o.guard=s.gd!==undefined?s.gd:100; if(s.wp!==undefined){ if(s.wp&&(!o.weapon||o.weapon.type!==s.wp)) o.weapon={type:s.wp,uses:8}; else if(!s.wp) o.weapon=null; } });
     socket.on('applyHit', (d) => { applyHitLocal(d.targetSide===0?p0:p1, d.damage, d.knockX, d.knockY, d.blocked, d.parried, d.guardBreak, d.hitX, d.hitY); p0.hp=d.hp[0]; p1.hp=d.hp[1]; updateHUD(); });
     socket.on('roundOver', ({ winnerSide, wins: w }) => { wins=w; updateHUD(); triggerRoundOver(winnerSide); });
     socket.on('nextRound', ({ round, wins: w }) => { roundNum=round; wins=w; resetPositions(); });
@@ -1441,7 +1453,7 @@
               else{const sm=1-Math.exp(-18*dt);opp.x+=(opp.netX-opp.x)*sm;opp.y+=(opp.netY-opp.y)*sm;}
               opp.vx=opp.netVx;opp.vy=opp.netVy;
             }
-            if(now - lastSend > 33){lastSend=now;socket.volatile.emit('playerState',{x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),facing:me.facing,state:me.state,st:+me.stateTimer.toFixed(2),sd:+me.stateDur.toFixed(2),wk:+me.wallKickTimer.toFixed(2),gd:Math.round(me.guard),wp:me.weapon?me.weapon.type:''});}
+            if(now - lastSend > 33){lastSend=now;socket.volatile.emit('playerState', {seq:++myNetSeq,x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),facing:me.facing,state:me.state,st:+me.stateTimer.toFixed(2),sd:+me.stateDur.toFixed(2),wk:+me.wallKickTimer.toFixed(2),gd:Math.round(me.guard),wp:me.weapon?me.weapon.type:''});}
           }
           window.ZOMBIE.update(dt, now);
         } else if (!gameOver && (mode==='bot'||mode==='online') && roundState==='playing') {
@@ -1459,7 +1471,7 @@
             }
             if (isAttacking(opp)&&opp.stateTimer>0) opp.stateTimer-=dt;
             checkCombatHit(me, opp, true);
-            if (now - lastSend > 33) { lastSend=now; socket.volatile.emit('playerState', {x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),facing:me.facing,state:me.state,st:+me.stateTimer.toFixed(2),sd:+me.stateDur.toFixed(2),wk:+me.wallKickTimer.toFixed(2),gd:Math.round(me.guard),wp:me.weapon?me.weapon.type:''}); }
+            if (now - lastSend > 33) { lastSend=now; socket.volatile.emit('playerState', {seq:++myNetSeq,x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),facing:me.facing,state:me.state,st:+me.stateTimer.toFixed(2),sd:+me.stateDur.toFixed(2),wk:+me.wallKickTimer.toFixed(2),gd:Math.round(me.guard),wp:me.weapon?me.weapon.type:''}); }
           }
         }
         updateWeaponDrop(dt); updateFighterVisuals(p0, dt); updateFighterVisuals(p1, dt); updateCamera(rawDt);

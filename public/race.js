@@ -1,7 +1,7 @@
 (function () {
   const VW = 1000, VH = 560, GROUND_Y = 472, RACE_LEN = 26000, GRAVITY = 1620;
   let isSnow = true, active = false, online = false, mySide = 0, ended = false, raceMap = 'snow', aiDiff = 'medium';
-  let startTimer = 0, lastBeep = 4, lastSend = 0, camX = 0, stormX = -420, worldT = 0;
+  let startTimer = 0, lastBeep = 4, lastSend = 0, rNetSeq = 0, camX = 0, stormX = -420, worldT = 0;
   let obstacles = [], boosts = [], springs = [], platforms = [], particles = [], ghosts = [], confetti = [], snow = [];
   let r0 = null, r1 = null, raceHud = null, raceBgm = null;
   const rIn = { left: false, right: false, jump: false, slide: false, dash: false };
@@ -13,7 +13,7 @@
     const im = new Image(); im.src = '/assets/forest/' + k + '.png'; FOREST_IMG[k] = im;
   });
   const SNOW_IMG = {};
-  ['snowMid','snowCenter','snowHalf_left','snowHalf_mid','snowHalf_right','saw','spikes','snow_pile','bg'].forEach(k => {
+  ['snowMid','snowCenter','snowHalf_left','snowHalf_mid','snowHalf_right','saw','spikes','snow_pile','bg','slimeBlue','slimeBlue_move','snowCenter_rounded','snowCliffAlt_left'].forEach(k => {
     const im = new Image(); im.src = '/assets/snow/' + k + '.png'; SNOW_IMG[k] = im;
   });
   function okImg(im) { return im && im.complete && im.naturalWidth > 0; }
@@ -428,7 +428,7 @@
         else { const sm = 1 - Math.exp(-18 * dt); opp.x += (rNet.x - opp.x) * sm; opp.y += (rNet.y - opp.y) * sm; }
         opp.state = rNet.state; opp.facing = rNet.facing; opp.vx = rNet.vx; opp.vy = rNet.vy;
       }
-      if (now - lastSend > 33) { lastSend = now; socket.volatile.emit('raceState', { x: Math.round(me.x), y: Math.round(me.y), vx: Math.round(me.vx), vy: Math.round(me.vy), state: me.state, facing: me.facing }); }
+      if (now - lastSend > 33) { lastSend = now; socket.volatile.emit('raceState', { seq: ++rNetSeq, x: Math.round(me.x), y: Math.round(me.y), vx: Math.round(me.vx), vy: Math.round(me.vy), state: me.state, facing: me.facing }); }
     }
 
     updateRacerVisuals(r0, dt); updateRacerVisuals(r1, dt);
@@ -572,24 +572,37 @@
       for (let bx = b.x + sh; bx < b.x + b.w - 10; bx += 24) { ctx.beginPath(); ctx.moveTo(bx, by - 6); ctx.lineTo(bx + 7, by - 3); ctx.lineTo(bx, by); ctx.stroke(); }
     }
 
-    // العوائق الحيّة الـ 5
+// العوائق حسب ثيم الخريطة (شتوي للثلج، غابي للغابات)
     for (const o of obstacles) {
       if (o.x + 260 < camX || o.x - 200 > camX + VW) continue;
       if (o.kind === 'low') {
         if (okImg(SNOW_IMG.spikes)) {
           ctx.drawImage(SNOW_IMG.spikes, o.x - 4, GROUND_Y - o.h - 4, o.w + 8, o.h + 4);
         } else {
-          ctx.fillStyle = isSnow ? '#7dd3fc' : '#78350f';
-          ctx.beginPath(); ctx.moveTo(o.x, GROUND_Y); ctx.lineTo(o.x + o.w * 0.25, GROUND_Y - o.h); ctx.lineTo(o.x + o.w * 0.5, GROUND_Y - o.h * 0.72); ctx.lineTo(o.x + o.w * 0.78, GROUND_Y - o.h * 1.05); ctx.lineTo(o.x + o.w, GROUND_Y); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = isSnow ? '#f8fafc' : '#ef4444'; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.fillStyle = isSnow ? '#bae6fd' : '#78350f';
+          ctx.beginPath(); ctx.moveTo(o.x, GROUND_Y); ctx.lineTo(o.x + o.w*0.25, GROUND_Y - o.h); ctx.lineTo(o.x + o.w*0.5, GROUND_Y - o.h*0.72); ctx.lineTo(o.x + o.w*0.78, GROUND_Y - o.h); ctx.lineTo(o.x + o.w, GROUND_Y); ctx.closePath(); ctx.fill();
         }
       } else if (o.kind === 'high') {
-        const sw = Math.sin(worldT * 2.4 + o.ph) * 3;
-        ctx.fillStyle = isSnow ? '#38bdf8' : '#451a03'; ctx.fillRect(o.x, o.yBot - o.h, o.w, o.h);
-        ctx.fillStyle = isSnow ? '#e0f2fe' : '#16a34a'; ctx.fillRect(o.x - 4, o.yBot - 12 + sw, o.w + 8, 12);
-        // أسنان جليد/كروم معلقة
-        for (let tx = o.x + 10; tx < o.x + o.w - 10; tx += 22) { ctx.beginPath(); ctx.moveTo(tx - 6, o.yBot + sw); ctx.lineTo(tx, o.yBot + 12 + sw); ctx.lineTo(tx + 6, o.yBot + sw); ctx.closePath(); ctx.fill(); }
-        ctx.fillStyle = '#fde047'; ctx.font = '900 15px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⬇', o.x + o.w / 2, o.yBot + 28 + Math.sin(worldT * 7) * 3); ctx.textAlign = 'start';
+        const sw = Math.sin(worldT * 2.4 + o.ph) * 2.5;
+        if (isSnow && okImg(SNOW_IMG.snowHalf_mid) && okImg(SNOW_IMG.snowHalf_left) && okImg(SNOW_IMG.snowHalf_right)) {
+          // جسر جليدي معلّق بأنياب ثلجية لامعة
+          ctx.fillStyle = 'rgba(125,211,252,0.28)'; ctx.fillRect(o.x + 12, o.yBot - o.h, 10, o.h - 24); ctx.fillRect(o.x + o.w - 22, o.yBot - o.h, 10, o.h - 24);
+          const cap = 32;
+          ctx.drawImage(SNOW_IMG.snowHalf_left, o.x, o.yBot - 36 + sw, cap, 36);
+          drawTiled(SNOW_IMG.snowHalf_mid, o.x + cap, o.yBot - 36 + sw, Math.max(0, o.w - cap * 2), 36, 36);
+          ctx.drawImage(SNOW_IMG.snowHalf_right, o.x + o.w - cap, o.yBot - 36 + sw, cap, 36);
+          ctx.fillStyle = '#bae6fd';
+          for (let tx = o.x + 12; tx < o.x + o.w - 10; tx += 22) {
+            ctx.beginPath(); ctx.moveTo(tx - 6, o.yBot - 4 + sw); ctx.lineTo(tx, o.yBot + 14 + sw); ctx.lineTo(tx + 6, o.yBot - 4 + sw); ctx.closePath(); ctx.fill();
+          }
+        } else if (!isSnow && okImg(FOREST_IMG.bridgeA)) {
+          ctx.fillStyle = '#451a03'; ctx.fillRect(o.x + 8, o.yBot - o.h, 12, o.h - 24); ctx.fillRect(o.x + o.w - 20, o.yBot - o.h, 12, o.h - 24);
+          drawTiled(FOREST_IMG.bridgeA, o.x, o.yBot - 32 + sw, o.w, 36, 48);
+        } else {
+          ctx.fillStyle = isSnow ? '#38bdf8' : '#451a03'; ctx.fillRect(o.x, o.yBot - o.h, o.w, o.h);
+          ctx.fillStyle = isSnow ? '#e0f2fe' : '#16a34a'; ctx.fillRect(o.x - 4, o.yBot - 12 + sw, o.w + 8, 12);
+        }
+        ctx.fillStyle = '#fde047'; ctx.font = '900 15px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⬇', o.x + o.w / 2, o.yBot + 30 + Math.sin(worldT * 7) * 3); ctx.textAlign = 'start';
       } else if (o.kind === 'wall') {
         if (isSnow && okImg(SNOW_IMG.snowMid) && okImg(SNOW_IMG.snowCenter)) {
           ctx.drawImage(SNOW_IMG.snowMid, o.x, GROUND_Y - o.h, o.w, 54);
@@ -602,62 +615,72 @@
           for (let wy = GROUND_Y - sz; wy >= GROUND_Y - o.h; wy -= sz) ctx.drawImage(FOREST_IMG.boxCrate_single, o.x, wy, o.w, sz);
         } else {
           ctx.fillStyle = isSnow ? '#475569' : '#365314'; ctx.fillRect(o.x, GROUND_Y - o.h, o.w, o.h);
-          ctx.fillStyle = isSnow ? '#38bdf8' : '#84cc16'; ctx.fillRect(o.x, GROUND_Y - o.h, 5, o.h); ctx.fillRect(o.x, GROUND_Y - o.h, o.w, 8);
         }
       } else if (o.kind === 'saw') {
-        const sx = o.x + (Math.sin(worldT * o.spd + o.ph) * 0.5 + 0.5) * o.travel, sy = GROUND_Y - o.r;
-        ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(o.x, GROUND_Y - 2); ctx.lineTo(o.x + o.travel, GROUND_Y - 2); ctx.stroke();
-        ctx.save(); ctx.translate(sx, sy); ctx.rotate(worldT * 10);
-        if (okImg(SNOW_IMG.saw)) {
-          ctx.drawImage(SNOW_IMG.saw, -o.r - 6, -o.r - 6, (o.r + 6) * 2, (o.r + 6) * 2);
+        const sProg = Math.sin(worldT * o.spd + o.ph) * 0.5 + 0.5;
+        const dirV = Math.cos(worldT * o.spd + o.ph);
+        const sx = o.x + sProg * o.travel, sy = GROUND_Y - o.r;
+        if (isSnow && okImg(SNOW_IMG.slimeBlue)) {
+          // وحش السليم الجليدي يزحف ذهاباً وإياباً على الثلج!
+          const frame = Math.sin(worldT * 9 + o.ph) > 0 && okImg(SNOW_IMG.slimeBlue_move) ? SNOW_IMG.slimeBlue_move : SNOW_IMG.slimeBlue;
+          ctx.save(); ctx.translate(sx, GROUND_Y); ctx.scale(dirV >= 0 ? -1 : 1, 1);
+          ctx.drawImage(frame, -o.r - 8, -(o.r * 2 + 4), (o.r + 8) * 2, o.r * 2 + 6);
+          ctx.restore();
         } else {
-          ctx.fillStyle = '#cbd5e1'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10;
-          for (let k = 0; k < 8; k++) { ctx.save(); ctx.rotate((k * Math.PI) / 4); ctx.beginPath(); ctx.moveTo(-6, -o.r + 5); ctx.lineTo(0, -o.r - 7); ctx.lineTo(6, -o.r + 5); ctx.closePath(); ctx.fill(); ctx.restore(); }
-          ctx.beginPath(); ctx.arc(0, 0, o.r - 3, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(o.x, GROUND_Y - 2); ctx.lineTo(o.x + o.travel, GROUND_Y - 2); ctx.stroke();
+          ctx.save(); ctx.translate(sx, sy); ctx.rotate(worldT * 10);
+          if (okImg(SNOW_IMG.saw)) ctx.drawImage(SNOW_IMG.saw, -o.r - 6, -o.r - 6, (o.r + 6) * 2, (o.r + 6) * 2);
+          ctx.restore();
         }
-        ctx.restore();
       } else if (o.kind === 'crush') {
-        const cy = Math.max(0, Math.sin(worldT * o.spd + o.ph));
-        const drop = Math.pow(cy, 3);
+        const cy = Math.max(0, Math.sin(worldT * o.spd + o.ph)), drop = Math.pow(cy, 3);
         const botY = (GROUND_Y - 190) + drop * 190;
-        ctx.fillStyle = isSnow ? '#334155' : '#292524';
-        ctx.fillRect(o.x, botY - 180, o.w, 180);
-        // رأس المكبس التحذيري
-        ctx.fillStyle = '#facc15'; ctx.fillRect(o.x, botY - 16, o.w, 16);
-        ctx.fillStyle = '#18181b';
-        for (let sx = o.x + 6; sx < o.x + o.w - 6; sx += 18) ctx.fillRect(sx, botY - 16, 8, 16);
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(o.x - 4, botY - 4, o.w + 8, 5);
-        // ظل على الأرض يوضّح مكان السقوط
-        ctx.fillStyle = 'rgba(0,0,0,' + (0.18 + drop * 0.35) + ')';
-        ctx.fillRect(o.x + 2, GROUND_Y - 4, o.w - 4, 6);
+        if (isSnow) {
+          // كتلة جليدية هابطة (Avalanche Ice Block) بدل مكبس المصنع!
+          if (okImg(SNOW_IMG.snowCenter_rounded)) {
+            ctx.drawImage(SNOW_IMG.snowCenter_rounded, o.x - 4, botY - o.w - 8, o.w + 8, o.w + 8);
+            ctx.fillStyle = 'rgba(186,230,253,0.45)'; ctx.fillRect(o.x + 8, 0, o.w - 16, Math.max(0, botY - o.w - 6));
+          } else {
+            ctx.fillStyle = '#bae6fd'; ctx.fillRect(o.x, botY - 160, o.w, 160);
+          }
+          ctx.fillStyle = '#e0f2fe';
+          for (let ix = o.x + 6; ix < o.x + o.w - 6; ix += 18) { ctx.beginPath(); ctx.moveTo(ix - 5, botY); ctx.lineTo(ix, botY + 11); ctx.lineTo(ix + 5, botY); ctx.closePath(); ctx.fill(); }
+        } else {
+          ctx.fillStyle = '#451a03'; ctx.fillRect(o.x, botY - 180, o.w, 180);
+          ctx.fillStyle = '#84cc16'; ctx.fillRect(o.x - 2, botY - 14, o.w + 4, 14);
+        }
+        ctx.fillStyle = 'rgba(0,0,0,' + (0.16 + drop * 0.32) + ')'; ctx.fillRect(o.x + 2, GROUND_Y - 4, o.w - 4, 6);
       } else if (o.kind === 'laser') {
-        const mod = (worldT + o.ph) % o.period;
-        const warn = mod > o.period * 0.36 && mod <= o.period * 0.56;
-        const on = mod > o.period * 0.56;
-        // قاعدة المولّد
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(o.x - 6, GROUND_Y - 14, o.w + 12, 14);
-        ctx.fillRect(o.x - 6, GROUND_Y - o.h - 14, o.w + 12, 14);
-        if (warn) {
-          ctx.strokeStyle = 'rgba(250,204,21,' + (0.4 + 0.5 * Math.abs(Math.sin(worldT * 24))) + ')';
-          ctx.lineWidth = 3; ctx.setLineDash([8, 8]);
-          ctx.beginPath(); ctx.moveTo(o.x + o.w / 2, GROUND_Y - 14); ctx.lineTo(o.x + o.w / 2, GROUND_Y - o.h); ctx.stroke();
-          ctx.setLineDash([]);
-        } else if (on) {
-          ctx.save(); ctx.strokeStyle = '#ff3b30'; ctx.shadowColor = '#ff3b30'; ctx.shadowBlur = 18; ctx.lineWidth = 10;
-          ctx.beginPath(); ctx.moveTo(o.x + o.w / 2, GROUND_Y - 14); ctx.lineTo(o.x + o.w / 2, GROUND_Y - o.h); ctx.stroke();
-          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+        const mod = (worldT + o.ph) % o.period, warn = mod > o.period * 0.36 && mod <= o.period * 0.56, on = mod > o.period * 0.56;
+        if (isSnow) {
+          // نبع صقيع/عاصفة جليدية عمودية متقطعة!
+          ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.ellipse(o.x + o.w/2, GROUND_Y - 4, o.w*0.8, 8, 0, 0, Math.PI*2); ctx.fill();
+          if (warn) {
+            ctx.strokeStyle = 'rgba(186,230,253,' + (0.4 + 0.5 * Math.abs(Math.sin(worldT * 22))) + ')';
+            ctx.lineWidth = 3; ctx.setLineDash([7, 7]); ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke(); ctx.setLineDash([]);
+          } else if (on) {
+            ctx.save(); ctx.strokeStyle = '#7dd3fc'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 18; ctx.lineWidth = 14;
+            ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 8); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+          }
+        } else {
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(o.x - 6, GROUND_Y - 14, o.w + 12, 14); ctx.fillRect(o.x - 6, GROUND_Y - o.h - 14, o.w + 12, 14);
+          if (warn) { ctx.strokeStyle = 'rgba(250,204,21,0.7)'; ctx.lineWidth = 3; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 14); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke(); ctx.setLineDash([]); }
+          else if (on) { ctx.save(); ctx.strokeStyle = '#22c55e'; ctx.shadowColor = '#84cc16'; ctx.shadowBlur = 18; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(o.x + o.w/2, GROUND_Y - 14); ctx.lineTo(o.x + o.w/2, GROUND_Y - o.h); ctx.stroke(); ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
         }
       } else if (o.kind === 'pend') {
         const ang = Math.sin(worldT * o.spd + o.ph) * 0.85, bx = o.x + Math.sin(ang) * o.len, by = o.pivY + Math.cos(ang) * o.len;
-        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(o.x, o.pivY); ctx.lineTo(bx, by); ctx.stroke();
-        ctx.fillStyle = isSnow ? '#7dd3fc' : '#57534e'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10;
-        ctx.beginPath(); ctx.arc(bx, by, o.r, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0; ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.strokeStyle = isSnow ? '#bae6fd' : '#78350f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(o.x, o.pivY); ctx.lineTo(bx, by); ctx.stroke();
+        if (isSnow && okImg(SNOW_IMG.snowCenter_rounded)) {
+          ctx.drawImage(SNOW_IMG.snowCenter_rounded, bx - o.r, by - o.r, o.r * 2, o.r * 2);
+        } else {
+          ctx.fillStyle = '#57534e'; ctx.beginPath(); ctx.arc(bx, by, o.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 3; ctx.stroke();
+        }
       }
     }
 
-    // قوس خط النهاية
+        // قوس خط النهاية
     for (let ry = 0; ry < 240; ry += 20) for (let rx = 0; rx < 40; rx += 20) { ctx.fillStyle = ((rx + ry) / 20) % 2 === 0 ? '#fff' : '#0f172a'; ctx.fillRect(RACE_LEN + rx, GROUND_Y - 240 + ry, 20, 20); }
     ctx.fillStyle = '#facc15'; ctx.font = '900 24px system-ui'; ctx.textAlign = 'center'; ctx.fillText('🏁 النهاية', RACE_LEN + 20, GROUND_Y - 252); ctx.textAlign = 'start';
 
@@ -695,7 +718,7 @@
       document.getElementById('overlay').style.display = 'none'; document.getElementById('hud').style.display = 'none'; document.getElementById('controls').style.display = 'none';
       raceHud.style.display = 'block'; playRaceMusic();
     },
-    onNetState: (s) => { Object.assign(rNet, s, { has: true, age: 0 }); },
+    onNetState: (s) => { if (s.seq && rNet.seq && s.seq <= rNet.seq) return; Object.assign(rNet, s, { has: true, age: 0 }); },
     onNetOver: (winnerSide) => finishRace(winnerSide),
     stop, tick, draw
   };
